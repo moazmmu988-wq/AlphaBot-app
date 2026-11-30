@@ -10,15 +10,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      # بنحفظ الموديل في الكاش عشان ميتحمّلش كل مرة
+      # بنسحب llama.cpp ونكتب رقم النسخة في اللوج
+      - name: Get llama.cpp
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp app/src/main/cpp/llama.cpp
+          git -C app/src/main/cpp/llama.cpp rev-parse HEAD
+
+      # الأدوات اللي محتاجها الكود الـ C++
+      - name: Install NDK and CMake
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "ndk;27.0.12077973" "cmake;3.22.1"
+
       - name: Cache model
         id: model-cache
         uses: actions/cache@v4
@@ -35,12 +44,13 @@ jobs:
             "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf"
           ls -lh app/src/main/assets/models
 
+      # بنركّب Gradle بنفسنا بدل gradlew
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
 
       - name: Build debug APK
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+        run: gradle assembleDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
