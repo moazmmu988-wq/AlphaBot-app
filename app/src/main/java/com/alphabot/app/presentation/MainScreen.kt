@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alphabot.app.domain.model.ChatMessage
+import java.util.Locale
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -103,16 +106,34 @@ private fun ChatContent(
         }
     }
 
-    Column(modifier = Modifier
-        .fillMaxSize()
-        .imePadding()) {
-        Text(
-            text = "ALPHA BOT",
-            color = Color(0xFF7CF7FF),
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(16.dp)
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "ALPHA BOT",
+                color = Color(0xFF7CF7FF),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+            if (state.speed > 0f) {
+                Text(
+                    text = "⚡ " + String.format(Locale.US, "%.1f", state.speed) + " توكن/ث",
+                    color = Color.Gray,
+                    fontSize = 12.sp
+                )
+            }
+        }
 
         LazyColumn(
             state = listState,
