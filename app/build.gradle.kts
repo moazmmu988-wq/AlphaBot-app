@@ -15,7 +15,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -29,7 +29,8 @@ android {
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
                     "-DLLAMA_CURL=OFF",
-                    "-DGGML_OPENMP=OFF"
+                    "-DGGML_OPENMP=OFF",
+                    "-DCMAKE_BUILD_TYPE=Release"
                 )
             }
         }
@@ -42,13 +43,15 @@ android {
         }
     }
 
-    // مهم: بنقول للأندرويد ميضغطش ملف الموديل جوه الـ APK
-    // عشان البناء يبقى أسرع والملف يتفتح من غير فك ضغط
+    // الموديل يفضل من غير ضغط جوه الـ APK
     androidResources {
         noCompress += "gguf"
     }
 
     buildTypes {
+        debug {
+            isJniDebuggable = false
+        }
         release {
             isMinifyEnabled = false
         }
@@ -82,7 +85,6 @@ ksp {
 }
 
 dependencies {
-    // الأساسيات
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
@@ -91,7 +93,6 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.biometric:biometric:1.1.0")
 
-    // جيت باك كومبوز
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
@@ -101,21 +102,17 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    // قاعدة البيانات: Room (للذاكرة وللقاموس) + SQLCipher للتشفير
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("net.zetetic:sqlcipher-android:4.5.6")
     implementation("androidx.sqlite:sqlite-ktx:2.4.0")
 
-    // Koin
     implementation("io.insert-koin:koin-android:4.0.0")
     implementation("io.insert-koin:koin-androidx-compose:4.0.0")
 
-    // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // الاختبارات
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
