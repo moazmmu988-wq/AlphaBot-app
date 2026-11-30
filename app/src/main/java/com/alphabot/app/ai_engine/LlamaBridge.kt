@@ -1,5 +1,10 @@
 package com.alphabot.app.ai_engine
 
+// بيستقبل الكلام توكن ورا توكن وهو بيتولّد
+fun interface TokenListener {
+    fun onToken(bytes: ByteArray)
+}
+
 // الجسر بين كوتلن وكود C++ بتاع llama.cpp
 class LlamaBridge {
 
@@ -9,6 +14,9 @@ class LlamaBridge {
         }
     }
 
-    // بترجّع معلومات المحرك (بتثبت إن llama.cpp اتحمّل صح)
     external fun systemInfo(): String
+    external fun loadModel(path: String, threads: Int): Boolean
+    external fun unloadModel()
+    external fun generate(prompt: ByteArray, maxTokens: Int, listener: TokenListener): Int
+    external fun stop()
 }
