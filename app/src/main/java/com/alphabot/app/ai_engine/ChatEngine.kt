@@ -5,6 +5,9 @@ import com.alphabot.app.domain.model.ChatMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -14,23 +17,32 @@ import kotlinx.coroutines.withContext
 // المخ: بيجهّز الكلام للموديل ويرجّع الرد وهو بيتكتب
 class ChatEngine(
     private val llama: LlamaBridge,
-    private val dictionary: EgyptianDictionary
+    private val dictionary: EgyptianDictionary,
+    private val personas: PersonaManager
 ) {
 
     private val lock = Mutex()
+
+    // سرعة آخر رد (توكن في الثانية، تقريبية)
+    private val _speed = MutableStateFlow(0f)
+    val speed: StateFlow<Float> = _speed.asStateFlow()
 
     suspend fun load(modelPath: String): Boolean = withContext(Dispatchers.Default) {
         llama.loadModel(modelPath, 4)
     }
 
-    fun reply(history: List<ChatMessage>): Flow<String> = callbackFlow {
-        val prompt = buildPrompt(history)
+    fun reply(history: List<ChatMessage>, instruction: String? = null): Flow<String> = callbackFlow {
+        val prompt = buildPrompt(history, instruction)
         val job = launch(Dispatchers.Default) {
             lock.withLock {
+                val start = System.nanoTime()
                 val code = llama.generate(
                     prompt.toByteArray(Charsets.UTF_8),
                     MAX_NEW_TOKENS
                 ) { chunk -> trySend(String(chunk, Charsets.UTF_8)) }
+
+                val seconds = (System.nanoTime() - start) / 1_000_000_000.0
+                if (code > 0 && seconds > 0) _speed.value = (code / seconds).toFloat()
                 if (code < 0) trySend("\n[مشكلة في المحرك، الكود: $code]")
             }
             close()
@@ -39,12 +51,15 @@ class ChatEngine(
     }
 
     // الصيغة اللي Qwen بيفهمها (ChatML)
-    private fun buildPrompt(history: List<ChatMessage>): String {
+    private fun buildPrompt(history: List<ChatMessage>, instruction: String?): String {
         val lastUser = history.lastOrNull { it.role == ChatMessage.Role.USER }?.text.orEmpty()
         val hints = dictionary.hintsFor(lastUser)
 
         val sb = StringBuilder()
-        sb.append("<|im_start|>system\n").append(SYSTEM_PROMPT)
+        sb.append("<|im_start|>system\n").append(personas.current.prompt)
+        if (instruction != null) {
+            sb.append("\n\nمهمتك في الرد ده: ").append(instruction)
+        }
         if (hints.isNotEmpty()) {
             sb.append("\n\nمعاني كلمات من قاموس العامية المصرية (استخدمها لو محتاجها):\n")
             sb.append(hints)
@@ -63,8 +78,5 @@ class ChatEngine(
     companion object {
         private const val MAX_NEW_TOKENS = 512
         private const val MAX_TURNS = 12
-        private const val SYSTEM_PROMPT =
-            "إنت مساعد ذكي اسمك ألفا بوت. بتتكلم بالعامية المصرية البسيطة بأسلوب هادي ومهذب وودود. " +
-            "ردودك قصيرة وواضحة. لو مش فاهم حاجة اسأل سؤال قصير."
     }
 }
