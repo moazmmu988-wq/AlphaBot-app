@@ -4,7 +4,6 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-// تخزين محلي بسيط (خاص بالتطبيق). التشفير بـ SQLCipher هييجي في مرحلة الذاكرة
 class LocalStore(context: Context) {
 
     private val prefs = context.getSharedPreferences("alpha_store", Context.MODE_PRIVATE)
@@ -21,13 +20,18 @@ class LocalStore(context: Context) {
         prefs.edit().putString(key, arr.toString()).apply()
     }
 
-    fun clear(key: String) {
+    fun clear(key: String) = remove(key)
+
+    fun remove(key: String) {
         prefs.edit().remove(key).apply()
     }
 
     fun getString(key: String): String? = prefs.getString(key, null)
+    fun putString(key: String, value: String) = prefs.edit().putString(key, value).apply()
 
-    fun putString(key: String, value: String) {
-        prefs.edit().putString(key, value).apply()
-    }
+    fun getBool(key: String, def: Boolean = false): Boolean = prefs.getBoolean(key, def)
+    fun putBool(key: String, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
+
+    fun getFloat(key: String, def: Float): Float = prefs.getFloat(key, def)
+    fun putFloat(key: String, value: Float) = prefs.edit().putFloat(key, value).apply()
 }
