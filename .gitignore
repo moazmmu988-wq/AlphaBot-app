@@ -14,3 +14,4 @@ build/
 # الموديل بيتحمّل وقت البناء، متترفعش على جيت هاب
 app/src/main/assets/models/
 *.gguf
+app/src/main/cpp/llama.cpp/
