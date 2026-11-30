@@ -25,9 +25,12 @@ jobs:
       # الأدوات اللي محتاجها الكود الـ C++
       - name: Install NDK and CMake
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "ndk;27.0.12077973" "cmake;3.22.1"
+          SDKM=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)
+          echo "sdkmanager في: $SDKM"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "ndk;27.0.12077973" "cmake;3.22.1"
 
+      # بنحفظ الموديل في الكاش عشان ميتحمّلش كل مرة
       - name: Cache model
         id: model-cache
         uses: actions/cache@v4
