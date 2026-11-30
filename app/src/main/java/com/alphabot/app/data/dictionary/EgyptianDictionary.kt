@@ -13,21 +13,24 @@ class EgyptianDictionary(private val context: Context) {
     private var map: Map<String, DictEntry> = emptyMap()
     @Volatile private var loaded = false
 
-    suspend fun load() = withContext(Dispatchers.IO) {
+        suspend fun load() = withContext(Dispatchers.IO) {
         if (loaded) return@withContext
-        val json = context.assets.open("dictionary/egyptian_dictionary.json")
-            .bufferedReader(Charsets.UTF_8)
-            .use { it.readText() }
-        val arr = JSONArray(json)
-        val result = HashMap<String, DictEntry>(arr.length() * 2)
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            val entry = DictEntry(o.getString("w"), o.getString("m"), o.optString("ex"))
-            result[normalize(entry.word)] = entry
+        val result = HashMap<String, DictEntry>()
+        val files = context.assets.list("dictionary") ?: emptyArray()
+        for (file in files.filter { it.endsWith(".json") }) {
+            val json = context.assets.open("dictionary/$file")
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+            val arr = JSONArray(json)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val entry = DictEntry(o.getString("w"), o.getString("m"), o.optString("ex"))
+                result[normalize(entry.word)] = entry
+            }
         }
         map = result
         loaded = true
-    }
+        }
 
     // بيوحّد شكل الحروف عشان "إيه" و"ايه" يتعاملوا كنفس الكلمة
     fun normalize(s: String): String {
