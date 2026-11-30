@@ -1,5 +1,10 @@
 package com.alphabot.app.presentation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +25,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -31,31 +37,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.alphabot.app.domain.model.ChatMessage
 import java.util.Locale
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
-fun MainScreen(viewModel: MainViewModel = koinViewModel()) {
-    val state by viewModel.state.collectAsState()
+fun MainScreen(vm: MainViewModel = koinViewModel()) {
+    val state by vm.state.collectAsState()
+    var showSettings by remember { mutableStateOf(false) }
+    BackHandler(enabled = showSettings) { showSettings = false }
 
-    // الواجهة من اليمين لليسار عشان العربي
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color(0xFF05060A))
         ) {
-            if (state.ready) {
-                ChatContent(state, viewModel::send, viewModel::stop)
-            } else {
-                LoadingContent(state)
+            when {
+                showSettings -> SettingsScreen(state, vm) { showSettings = false }
+                state.ready -> ChatContent(state, vm) { showSettings = true }
+                else -> LoadingContent(state)
             }
         }
     }
@@ -73,37 +82,27 @@ private fun LoadingContent(state: MainState) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "ALPHA BOT",
-                color = Color(0xFF7CF7FF),
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = state.status,
-                color = Color.White,
-                fontSize = 18.sp,
-                textAlign = TextAlign.Center
-            )
+            Text("ALPHA BOT", color = Color(0xFF7CF7FF), fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(state.status, color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center)
             LinearProgressIndicator(progress = { state.progress / 100f })
         }
     }
 }
 
 @Composable
-private fun ChatContent(
-    state: MainState,
-    onSend: (String) -> Unit,
-    onStop: () -> Unit
-) {
+private fun ChatContent(state: MainState, vm: MainViewModel, onSettings: () -> Unit) {
+    val context = LocalContext.current
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
-    // ينزل لآخر رسالة وهي بتتكتب
+    val micPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) vm.listen() else vm.showNotice("محتاج إذن المايك عشان أسمعك")
+    }
+
     LaunchedEffect(state.messages.size, state.messages.lastOrNull()?.text?.length) {
-        if (state.messages.isNotEmpty()) {
-            listState.scrollToItem(state.messages.lastIndex)
-        }
+        if (state.messages.isNotEmpty()) listState.scrollToItem(state.messages.lastIndex)
     }
 
     Column(
@@ -116,22 +115,20 @@ private fun ChatContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = "ALPHA BOT",
-                color = Color(0xFF7CF7FF),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
-            if (state.speed > 0f) {
-                Text(
-                    text = "⚡ " + String.format(Locale.US, "%.1f", state.speed) + " توكن/ث",
-                    color = Color.Gray,
-                    fontSize = 12.sp
-                )
+            Text("ALPHA BOT", color = Color(0xFF7CF7FF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state.speed > 0f) {
+                    Text(
+                        "⚡ " + String.format(Locale.US, "%.1f", state.speed) + " توكن/ث",
+                        color = Color.Gray,
+                        fontSize = 12.sp
+                    )
+                }
+                TextButton(onClick = onSettings) { Text("⚙️", fontSize = 20.sp) }
             }
         }
 
@@ -146,6 +143,15 @@ private fun ChatContent(
             itemsIndexed(state.messages) { _, message -> Bubble(message) }
         }
 
+        state.notice?.let {
+            Text(
+                it,
+                color = Color(0xFFFFC857),
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -153,6 +159,15 @@ private fun ChatContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Button(onClick = {
+                val granted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                if (state.listening) vm.cancelListening()
+                else if (granted) vm.listen()
+                else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }) { Text(if (state.listening) "⏹" else "🎤") }
+
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
@@ -161,11 +176,11 @@ private fun ChatContent(
                 maxLines = 4
             )
             if (state.generating) {
-                Button(onClick = onStop) { Text("وقّف") }
+                Button(onClick = { vm.stop() }) { Text("وقّف") }
             } else {
                 Button(
                     onClick = {
-                        onSend(input)
+                        vm.send(input)
                         input = ""
                     },
                     enabled = input.isNotBlank()
